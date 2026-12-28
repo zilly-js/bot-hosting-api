@@ -2,10 +2,10 @@
 
 const ENDPOINTS = require('./endpoints');
 
-class BotHostingError extends Error {
+class APIError extends Error {
   constructor(message, details) {
     super(message);
-    this.name = 'BotHostingError';
+    this.name = 'APIError';
     Object.assign(this, details);
   }
 }
@@ -96,7 +96,7 @@ class BotHosting {
       }
 
       const detail = data?.error?.message ?? data?.error ?? data?.message ?? res.statusText;
-      throw new BotHostingError(`${method} ${path} failed (${res.status}): ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`, {
+      throw new APIError(`${method} ${path} failed (${res.status}): ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`, {
         status: res.status, method, path, body: data, retryAfter,
       });
     }
@@ -126,7 +126,7 @@ class BotHosting {
     const timeout = AbortSignal.timeout(timeoutMs);
     const res = await this.#fetch(url, { ...init, signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
     if (!res.ok) {
-      throw new BotHostingError(`File transfer failed (${res.status})`, {
+      throw new APIError(`File transfer failed (${res.status})`, {
         status: res.status, method: init.method ?? 'GET', path: new URL(url).pathname,
         body: await res.text(), retryAfter: null,
       });
@@ -138,4 +138,6 @@ class BotHosting {
 module.exports = BotHosting;
 module.exports.default = BotHosting;
 module.exports.BotHosting = BotHosting;
-module.exports.BotHostingError = BotHostingError;
+module.exports.APIError = APIError;
+/** @deprecated Use APIError. */
+module.exports.BotHostingError = APIError;

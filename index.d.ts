@@ -130,13 +130,18 @@ declare namespace BotHosting {
     timeoutMs?: number;
   }
 
-  export class BotHostingError extends Error {
+  export class APIError extends Error {
     status: number;
     method: string;
     path: string;
     body: unknown;
     retryAfter: number | null;
   }
+
+  /** @deprecated Use APIError. */
+  export const BotHostingError: typeof APIError;
+  /** @deprecated Use APIError. */
+  export type BotHostingError = APIError;
 
   export { BotHosting, BotHosting as default };
 }

@@ -39,6 +39,130 @@ main().catch(console.error);
 
 Path IDs are positional arguments. Everything else goes in one object. Each method also takes a last `{ signal, timeoutMs }` argument; for methods whose object is optional, pass `{}` before it.
 
+## With and without the wrapper
+
+The same Discord slash command written both ways, using [discord.js](https://discord.js.org) v14. It shows a deployment's resource usage in an embed. Set `BOTHOSTING_API_KEY` and `OWNER_ID` (your Discord user ID).
+
+Each file exports `data`, `autocomplete` and `execute`: register `data` as a slash command, and call the other two from your `interactionCreate` handler.
+
+| Job | REST API directly | `bot-hosting-api` |
+|---|---|---|
+| Base URL and auth header | You write it | Built in |
+| URL path and ID encoding | You write it | `deployments.resources(id)` |
+| Timeout and 429 retry | You write them | Built in |
+| Parsing and HTTP errors | You write them | Parsed data, or `APIError` |
+| Command, autocomplete and embed | Same | Same |
+
+### With `bot-hosting-api`
+
+```js
+const { EmbedBuilder, MessageFlags, SlashCommandBuilder } = require('discord.js');
+const BotHosting = require('bot-hosting-api');
+
+const bh = new BotHosting();
+
+// The key controls your deployments, so only you may use the command.
+const isOwner = (interaction) => interaction.user.id === process.env.OWNER_ID;
+
+module.exports = {
+  data: new SlashCommandBuilder()
+    .setName('resources')
+    .setDescription('Resource usage of a deployment')
+    .addStringOption((o) => o.setName('deployment').setDescription('Which deployment').setRequired(true).setAutocomplete(true)),
+
+  async autocomplete(interaction) {
+    if (!isOwner(interaction)) return interaction.respond([]);
+    const typed = interaction.options.getFocused().toLowerCase();
+    const { deployments } = await bh.deployments.list({ brief: true }, { timeoutMs: 2500 });
+    await interaction.respond(deployments
+      .filter((d) => d.name.toLowerCase().includes(typed))
+      .slice(0, 25)
+      .map((d) => ({ name: d.name.slice(0, 100), value: d.id })));
+  },
+
+  async execute(interaction) {
+    if (!isOwner(interaction)) return interaction.reply({ content: 'Not allowed.', flags: MessageFlags.Ephemeral });
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    try {
+      const id = interaction.options.getString('deployment', true);
+      const data = await bh.deployments.resources(id);
+      const embed = new EmbedBuilder()
+        .setTitle('bh.deployments.resources(id)')
+        .setDescription(`\`\`\`json\n${JSON.stringify(data, null, 2).slice(0, 4000)}\n\`\`\``);
+      await interaction.editReply({ embeds: [embed] });
+    } catch (err) {
+      await interaction.editReply(`❌ ${err.message}`);
+    }
+  },
+};
+```
+
+### With the REST API directly
+
+```js
+const { EmbedBuilder, MessageFlags, SlashCommandBuilder } = require('discord.js');
+
+const BASE = 'https://bot-hosting.net/api/v1';
+
+async function apiGet(path, { timeoutMs = 15_000, retries = 2 } = {}) {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(`${BASE}${path}`, {
+      headers: { Authorization: `Bearer ${process.env.BOTHOSTING_API_KEY}` },
+      redirect: 'error',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+
+    if (res.status === 429 && attempt < retries) {
+      const seconds = Number(res.headers.get('retry-after') ?? 2 ** attempt);
+      await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+      continue;
+    }
+
+    const body = await res.json().catch(() => null);
+    if (!res.ok) {
+      const detail = body?.error?.message ?? body?.error ?? body?.message ?? res.statusText;
+      throw new Error(`Request failed (${res.status}): ${detail}`);
+    }
+    return body;
+  }
+}
+
+// The key controls your deployments, so only you may use the command.
+const isOwner = (interaction) => interaction.user.id === process.env.OWNER_ID;
+
+module.exports = {
+  data: new SlashCommandBuilder()
+    .setName('resources')
+    .setDescription('Resource usage of a deployment')
+    .addStringOption((o) => o.setName('deployment').setDescription('Which deployment').setRequired(true).setAutocomplete(true)),
+
+  async autocomplete(interaction) {
+    if (!isOwner(interaction)) return interaction.respond([]);
+    const typed = interaction.options.getFocused().toLowerCase();
+    const { deployments } = await apiGet('/deployments?brief=true', { timeoutMs: 2500, retries: 0 });
+    await interaction.respond(deployments
+      .filter((d) => d.name.toLowerCase().includes(typed))
+      .slice(0, 25)
+      .map((d) => ({ name: d.name.slice(0, 100), value: d.id })));
+  },
+
+  async execute(interaction) {
+    if (!isOwner(interaction)) return interaction.reply({ content: 'Not allowed.', flags: MessageFlags.Ephemeral });
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    try {
+      const id = interaction.options.getString('deployment', true);
+      const data = await apiGet(`/deployments/${encodeURIComponent(id)}/resources`);
+      const embed = new EmbedBuilder()
+        .setTitle('GET /deployments/:id/resources')
+        .setDescription(`\`\`\`json\n${JSON.stringify(data, null, 2).slice(0, 4000)}\n\`\`\``);
+      await interaction.editReply({ embeds: [embed] });
+    } catch (err) {
+      await interaction.editReply(`❌ ${err.message}`);
+    }
+  },
+};
+```
+
 ## How it works
 
 The wrapper turns method calls into HTTP requests. It has two source files:
@@ -73,7 +197,7 @@ IDs are URL-encoded. An ID that is missing, empty, `.` or `..` is rejected with 
 3. Applies the timeout (to each attempt) and your `signal`. Redirects are refused.
 4. Records the `x-ratelimit-remaining` header in `bh.rateLimitRemaining`.
 5. Returns the parsed JSON, the raw text if it isn't JSON, or `null` if the response is empty.
-6. On a 429, waits and retries. On any other error status, throws `BotHostingError`.
+6. On a 429, waits and retries. On any other error status, throws `APIError`.
 
 You can call it directly for an endpoint the table doesn't have yet:
 
@@ -97,17 +221,17 @@ await bh.request('GET', '/account');
 
 ## Errors and limits
 
-Non-2xx responses throw `BotHostingError` with `status`, `body` and `retryAfter`. A 429 is retried up to `maxRetries` times (default 2), waiting for `Retry-After`. Nothing else is retried, so a destructive call is never repeated after a timeout or server error. `bh.rateLimitRemaining` holds the last reported budget (limit: 120/min per key, 300/min per user).
+Non-2xx responses throw `APIError` with `status`, `body` and `retryAfter`. A 429 is retried up to `maxRetries` times (default 2), waiting for `Retry-After`. Nothing else is retried, so a destructive call is never repeated after a timeout or server error. `bh.rateLimitRemaining` holds the last reported budget (limit: 120/min per key, 300/min per user).
 
-Network failures and timeouts are not wrapped: you get the error from `fetch` itself, so don't assume every error is a `BotHostingError`.
+Network failures and timeouts are not wrapped: you get the error from `fetch` itself, so don't assume every error is an `APIError`.
 
 ```js
-const { BotHostingError } = require('bot-hosting-api');
+const { APIError } = require('bot-hosting-api');
 
 try {
   await bh.deployments.get('1a2b3c4d-0000-4000-8000-000000000000');
 } catch (err) {
-  if (err instanceof BotHostingError) console.error(err.status, err.body);
+  if (err instanceof APIError) console.error(err.status, err.body);
   else throw err;
 }
 ```
