@@ -74,7 +74,6 @@ test('upload and download do not leak the API key', async (t) => {
   assert.equal(s.seen[3].headers.authorization, undefined);
 });
 
-// paste the new test here
 test('APIError and its deprecated alias', async (t) => {
   const s = await serve((req, res) => json(res, 402, { error: { code: 'SLOTS_EXHAUSTED', message: 'full' } }));
   t.after(s.close);
