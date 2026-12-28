@@ -1,0 +1,51 @@
+{
+  "name": "bot-hosting-api",
+  "version": "0.1.3",
+  "description": "Unofficial Node.js wrapper for the Bot-Hosting.net REST API",
+  "keywords": [
+    "bot-hosting",
+    "bot-hosting.net",
+    "discord",
+    "hosting",
+    "api",
+    "client",
+    "wrapper",
+    "sdk"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zilly-js/bot-hosting-api.git"
+  },
+  "homepage": "https://github.com/zilly-js/bot-hosting-api#readme",
+  "bugs": {
+    "url": "https://github.com/zilly-js/bot-hosting-api/issues"
+  },
+  "type": "commonjs",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "endpoints.js",
+    "README.md",
+    "DOC.md"
+  ],
+  "engines": {
+    "node": ">=20.3"
+  },
+  "scripts": {
+    "test": "node --test",
+    "prepublishOnly": "npm test"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
