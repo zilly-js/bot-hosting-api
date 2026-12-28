@@ -335,4 +335,8 @@ The reference's documentation endpoints (`/docs/search`, `/docs/:slug`) are left
 
 ## License
 
-MIT
+MIT See [MIT License](LICENSE)
+
+## Acknowledgements
+
+Inspired by [bot-hosting-wrapper](https://github.com/suspectedesp/bot-hosting-wrapper) by @suspectedesp, a Python wrapper for Bot-Hosting.net.
