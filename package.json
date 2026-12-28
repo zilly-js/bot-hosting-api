@@ -1,0 +1,41 @@
+{
+  "name": "bot-hosting-api",
+  "version": "0.1.2",
+  "description": "Unofficial Node.js wrapper for the Bot-Hosting.net REST API",
+  "keywords": [
+    "bot-hosting",
+    "bot-hosting.net",
+    "discord",
+    "hosting",
+    "api",
+    "client",
+    "wrapper",
+    "sdk"
+  ],
+  "license": "MIT",
+  "type": "commonjs",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "endpoints.js"
+  ],
+  "engines": {
+    "node": ">=20.3"
+  },
+  "scripts": {
+    "test": "node --test",
+    "prepublishOnly": "npm test"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
