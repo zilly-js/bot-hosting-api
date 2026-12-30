@@ -46,8 +46,6 @@ Most methods have succeeded against the live API on a free plan. These have only
 
 - AI: `enableAi`, `updateAi`, `disableAi`, `rotateAiKey`
 - Custom domains: `setCustomDomain`, `removeCustomDomain`, `verifyCustomDomain`
-- `deployments.resize`, `deployments.relocate`
-- `projects.delete`
 
 The reference's documentation endpoints (`/docs/search`, `/docs/:slug`) are left out, because slugs returned by search could not be fetched. You can still call them with `bh.request()`.
 
